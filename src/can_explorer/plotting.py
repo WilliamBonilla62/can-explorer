@@ -53,7 +53,7 @@ class PlotItem(str):
                 axis=dpg.mvXAxis, lock_min=True, lock_max=True, no_tick_labels=True
             )
             plot.y_axis = dpg.add_plot_axis(
-                axis=dpg.mvYAxis, lock_min=True, lock_max=True, no_tick_labels=True
+                axis=dpg.mvYAxis, lock_min=True, lock_max=True, no_tick_labels=False
             )
             plot.series = dpg.add_line_series(parent=plot.y_axis, x=[], y=[])
 

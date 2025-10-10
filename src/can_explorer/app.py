@@ -52,8 +52,9 @@ class CanExplorer:
 
         main_window = self.view.ui.build()
 
-        self.view.settings.set_interface_options(CANBus.INTERFACES)
-        self.view.settings.set_baudrate_options(CANBus.BAUDRATES)
+        self.view.settings.set_interface_options(CANBus.INTERFACES, default="socketcan")
+        self.view.settings.set_baudrate_options(CANBus.BAUDRATES, default="250_000")
+        self.view.settings.set_channel("can0")
         self.view.settings.set_apply_button_callback(
             self.controller.settings_apply_button_callback
         )
