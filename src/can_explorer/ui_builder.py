@@ -43,6 +43,7 @@ class UIBuilder:
         with dpg.tab_bar(tag=self.tag.header, callback=self.tab_callback):
             dpg.add_tab(label="Viewer")
             dpg.add_tab(label="Settings")
+            dpg.add_tab(label="Signals")
 
     def create_body(self):
         with dpg.child_window(tag=self.tag.body, border=False):
@@ -50,6 +51,8 @@ class UIBuilder:
                 pass  # Plot setup will be added here
             with dpg.group(tag=self.tag.settings_tab, show=False):
                 self.add_settings()
+            with dpg.group(tag=self.tag.signals_tab, show=False):
+                pass  # Signals plot setup will be added here
 
     def create_footer(self):
         with dpg.child_window(
@@ -195,7 +198,8 @@ class UIBuilder:
     def tab_callback(self, sender, app_data, user_data):
         current_tab = dpg.get_item_label(app_data)
         dpg.configure_item(self.tag.plot_tab, show=(current_tab == "Viewer"))
-        dpg.configure_item(self.tag.settings_tab, show=(current_tab != "Viewer"))
+        dpg.configure_item(self.tag.settings_tab, show=(current_tab == "Settings"))
+        dpg.configure_item(self.tag.signals_tab, show=(current_tab == "Signals"))
 
     def _on_pick_dbc(self, sender, app_data, user_data):
             """

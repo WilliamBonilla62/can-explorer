@@ -34,6 +34,17 @@ class PlotModel:
     def get_data(self, can_id: int) -> PlotData:
         return convert_payloads(self._data[can_id][-self._len :])
 
+class SignalPlotModel:
+    def __init__(self) -> None:
+        self._data: DefaultDict[str, PayloadBuffer] = defaultdict(PayloadBuffer)
+        self._len = Default.BUFFER_SIZE
+
+    def add_signal(self, signal_name: str, value: float) -> None:
+        self._data[signal_name].append(value)
+
+    def get_data(self, signal_name: str) -> PlotData:
+        return convert_payloads(self._data[signal_name][-self._len :])
+
     def set_limit(self, limit: int) -> None:
         """
         Set the number of values to plot on the x axis.

@@ -9,7 +9,7 @@ import dearpygui.dearpygui as dpg
 
 from can_explorer.configs import CANBus, Default
 from can_explorer.controllers import Controller
-from can_explorer.models import PlotModel
+from can_explorer.models import PlotModel, SignalPlotModel
 from can_explorer.tags import Tag
 from can_explorer.views import MainView
 
@@ -18,6 +18,7 @@ class CanExplorer:
     def __init__(
         self,
         model: PlotModel | None = None,
+        signal_model: SignalPlotModel | None = None,
         view: MainView | None = None,
         controller: Controller | None = None,
         bus: can.BusABC | None = None,
@@ -30,11 +31,13 @@ class CanExplorer:
 
         elif controller is None:
             self.model = model or PlotModel()
+            self.signal_model = signal_model or SignalPlotModel()
             self.view = view or MainView()
-            self.controller = Controller(self.model, self.view)
+            self.controller = Controller(self.model, self.signal_model, self.view)
 
         else:
             self.model = controller.model
+            self.signal_model = controller.signal_model
             self.view = controller.view
             self.controller = controller
 

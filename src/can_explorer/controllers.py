@@ -6,7 +6,7 @@ import can
 from can.bus import BusABC
 
 from can_explorer.configs import Default
-from can_explorer.models import PlotModel
+from can_explorer.models import PlotModel, SignalPlotModel
 from can_explorer.views import MainView
 from can_explorer.dbc_loader import DbcDatabase
 
@@ -19,11 +19,13 @@ class Controller:
     def __init__(
         self,
         model: PlotModel,
+        signal_model: SignalPlotModel,
         view: MainView,
         bus: BusABC | None = None,
         refresh_rate: float | None = Default.REFRESH_RATE,
     ) -> None:
         self.model = model
+        self.signal_model = signal_model
         self.view = view
         self.notififer: can.Notifier | None = None
 
@@ -82,20 +84,44 @@ class Controller:
         plot_data = self.model.get_data(message.arbitration_id)
         self.view.plot.update(message.arbitration_id, plot_data)
 
+        # Decode signals if DBC is loaded
+        if self.dbc.has_db():
+            decoded = self.dbc.try_decode(message.arbitration_id, message.data)
+            if decoded:
+                _, msg_def, signals = decoded
+                for signal_name, value in signals.items():
+                    full_name = f"{msg_def.name}.{signal_name}"
+                    signal_value = value.value if hasattr(value, 'value') else value
+                    self.signal_model.add_signal(full_name, float(signal_value))
+                    plot_data = self.signal_model.get_data(full_name)
+                    self.view.signals.update(full_name, plot_data)
+
     def start_stop_button_callback(self, *args, **kwargs) -> None:
         self.stop() if self.is_active() else self.start()
 
     def clear_button_callback(self, *args, **kwargs) -> None:
         self.view.plot.clear()
+        self.view.signals.clear()
+        self.view.signals.clear()
 
     def plot_buffer_slider_callback(self, *args, **kwargs) -> None:
         self.model.set_limit(self.view.get_plot_buffer())
         for can_id in self.view.plot.get_rows():
             plot_data = self.model.get_data(can_id)
             self.view.plot.update(can_id, plot_data)
+        self.signal_model.set_limit(self.view.get_plot_buffer())
+        for signal_name in self.view.signals.get_rows():
+            plot_data = self.signal_model.get_data(signal_name)
+            self.view.signals.update(signal_name, plot_data)
+        self.signal_model.set_limit(self.view.get_plot_buffer())
+        for signal_name in self.view.signals.get_rows():
+            plot_data = self.signal_model.get_data(signal_name)
+            self.view.signals.update(signal_name, plot_data)
 
     def plot_height_slider_callback(self, *args, **kwargs) -> None:
         self.view.plot.set_height(self.view.get_plot_height())
+        self.view.signals.set_height(self.view.get_plot_height())
+        self.view.signals.set_height(self.view.get_plot_height())
 
     def settings_apply_button_callback(self, *args, **kwargs) -> None:
         if self.is_active():

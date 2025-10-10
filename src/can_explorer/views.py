@@ -98,6 +98,75 @@ class PlotView:
         self._height = height
 
 
+class SignalPlotView:
+    _format: Callable = str  # Signal names are strings
+    _height: int = Default.PLOT_HEIGHT
+
+    def __init__(self, parent: MainView) -> None:
+        self._parent = parent
+        self._row_keys: list[str] = []
+        self._row_values: list[PlotRow] = []
+
+    @property
+    def tag(self) -> Tag:
+        return self._parent.tag
+
+    @synchronized
+    def add_row(self, signal_name: str) -> None:
+        self._row_keys.append(signal_name)
+        self._row_keys.sort()
+        self._row_values.append(PlotRow(self.tag.signals_tab))
+        dpg.bind_item_font(self._row_values[-1].label, self._parent.font.large)  # type: ignore
+
+    @synchronized
+    def clear(self) -> None:
+        while self._row_keys:
+            self.remove(self._row_keys[0])
+
+    def get_rows(self) -> dict:
+        return dict(zip(self._row_keys, self._row_values, strict=False))
+
+    @synchronized
+    def remove(self, signal_name: str) -> None:
+        self._row_keys.remove(signal_name)
+        self._sync_rows()
+
+    @synchronized
+    def update(self, signal_name: str, plot_data: PlotData) -> None:
+        if signal_name not in self._row_keys:
+            self.add_row(signal_name)
+            self._sync_rows()
+
+        index = self._row_keys.index(signal_name)
+        self._row_values[index].update(
+            label=self._format(signal_name), data=plot_data, height=self._height
+        )
+
+    def _sync_rows(self) -> None:
+        """
+        Automatically hide's any rows not being used.
+        """
+
+        for index, row in enumerate(self._row_values):
+            try:
+                self._row_keys[index]
+                row.show()
+            except IndexError:
+                row.hide()
+
+    def set_height(self, height: int) -> None:
+        """
+        Set the height of all plots.
+
+        Args:
+            height (int)
+        """
+        for row in self._row_values:
+            row.update(height=height)
+
+        self._height = height
+
+
 class SettingsView:
     def __init__(self, parent: MainView) -> None:
         self._parent = parent
@@ -153,6 +222,7 @@ class MainView:
         self.tag = tags or Tag()
         self.ui = UIBuilder(self)
         self.plot = PlotView(self)
+        self.signals = SignalPlotView(self)
         self.settings = SettingsView(self)
         self.font = None
         self.theme = None
