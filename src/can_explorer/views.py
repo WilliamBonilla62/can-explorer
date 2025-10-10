@@ -115,6 +115,9 @@ class SettingsView:
     def get_baudrate(self) -> int:
         return dpg.get_value(self.tag.settings_baudrate)
 
+    def get_dbc(self) -> str:
+        return dpg.get_value(self.tag.dbc_path)
+
     def get_id_format(self) -> Callable:
         return cast(
             Callable,

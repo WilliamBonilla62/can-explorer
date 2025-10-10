@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 
 import dearpygui.dearpygui as dpg
@@ -134,6 +135,33 @@ class UIBuilder:
             dpg.add_combo(tag=self.tag.settings_interface, label="Interface")
             dpg.add_input_text(tag=self.tag.settings_channel, label="Channel")
             dpg.add_combo(tag=self.tag.settings_baudrate, label="Baudrate")
+            with dpg.group(horizontal=True):
+                dpg.add_input_text(
+                    tag=self.tag.dbc_path,
+                    label="DBC Path",
+                    width=400,
+                    readonly=True,       # we’ll fill this via the file dialog
+                    hint="Select a .dbc file…",
+                )
+                dpg.add_button(
+                    tag=getattr(self.tag, "dbc_browse_btn", "dbc_browse_btn"),
+                    label="Browse…",
+                    callback=lambda: dpg.show_item(getattr(self.tag, "dbc_file_dialog", "dbc_file_dialog")),
+                )
+
+            # Hidden file dialog (shown when user clicks Browse…)
+            with dpg.file_dialog(
+                tag=getattr(self.tag, "dbc_file_dialog", "dbc_file_dialog"),
+                directory_selector=False,
+                show=False,
+                modal=True,
+                width=700,
+                height=400,
+                callback=self._on_pick_dbc,  # will set the input value
+            ):
+                dpg.add_file_extension(".dbc")
+                dpg.add_file_extension(".*")  # allow any file if needed
+
             dpg.add_spacer(height=5)
             dpg.add_button(tag=self.tag.settings_apply, label="Apply", height=30)
             dpg.add_spacer(height=5)
@@ -168,3 +196,25 @@ class UIBuilder:
         current_tab = dpg.get_item_label(app_data)
         dpg.configure_item(self.tag.plot_tab, show=(current_tab == "Viewer"))
         dpg.configure_item(self.tag.settings_tab, show=(current_tab != "Viewer"))
+
+    def _on_pick_dbc(self, sender, app_data, user_data):
+            """
+            app_data examples:
+            {'file_path_name': '/home/user/something.dbc',
+            'file_name': 'something.dbc',
+            'current_path': '/home/user',
+            'selections': {'something.dbc': '/home/user/something.dbc'}}
+            """
+            path = app_data.get("file_path_name")
+            if not path and "selections" in app_data and app_data["selections"]:
+                # fallback if multi-select were enabled
+                path = next(iter(app_data["selections"].values()))
+            if path:
+                # (Optional) basic sanity check
+                if path.lower().endswith(".dbc") and os.path.isfile(path):
+                    dpg.set_value(self.tag.dbc_path, path)
+                else:
+                    # still set it, or show a warning if you prefer
+                    dpg.set_value(self.tag.dbc_path, path)
+            # hide dialog after selection
+            dpg.hide_item(getattr(self.tag, "dbc_file_dialog", "dbc_file_dialog"))

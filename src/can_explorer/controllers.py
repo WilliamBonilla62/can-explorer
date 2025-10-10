@@ -8,7 +8,7 @@ from can.bus import BusABC
 from can_explorer.configs import Default
 from can_explorer.models import PlotModel
 from can_explorer.views import MainView
-
+from can_explorer.dbc_loader import DbcDatabase
 
 class State(enum.Flag):
     RUNNING = True
@@ -30,6 +30,7 @@ class Controller:
         self._bus = bus
         self._rate = refresh_rate
         self._state = State.STOPPED
+        self.dbc = DbcDatabase()
 
     @property
     def state(self) -> State:
@@ -109,5 +110,41 @@ class Controller:
         bus = can.Bus(**{k: v for k, v in user_settings.items() if v})  # type: ignore [arg-type]
         self.set_bus(bus)
 
+        # Load/clear DBC based on settings
+        try:
+            dbc_path = self.view.settings.get_dbc()
+            if dbc_path:
+                self.dbc.load(dbc_path)
+            else:
+                self.dbc.clear()
+        except Exception as e:
+            # Non-fatal: keep running with ID labels if DBC fails
+            self.view.popup_error(name="DBC load error", info=str(e))
+
+        # Refresh plot labels with DBC-preferred formatter
+        base = self.view.settings.get_id_format()  # hex or int
+        self.view.plot.set_format(self._labeler_with_dbc(base))
+
     def settings_can_id_format_callback(self, *args, **kwargs) -> None:
-        self.view.plot.set_format(self.view.settings.get_id_format())
+        base = self.view.settings.get_id_format()
+        self.view.plot.set_format(self._labeler_with_dbc(base))
+
+    def _labeler_with_dbc(self, base_format):
+        """
+        Return a function: int(can_id) -> str(label)
+        Prefers DBC names; falls back to base_format (hex/int).
+        """
+        def fmt(can_id: int) -> str:
+            msg = None
+            try:
+                msg = self.dbc.get_message(can_id)
+            except Exception:
+                msg = None
+            if msg:
+                # If exactly one signal, show Message.Signal; else just Message
+                if getattr(msg, "signals", None) and len(msg.signals) == 1:
+                    return f"{msg.name}.{msg.signals[0].name}"
+                return msg.name
+            return base_format(can_id)
+
+        return fmt

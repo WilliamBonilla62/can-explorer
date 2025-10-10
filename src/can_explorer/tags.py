@@ -31,6 +31,7 @@ class Tag:
     settings_baudrate: int
     settings_apply: int
     settings_id_format: int
+    dbc_path:str
 
     def __init__(self) -> None:
         for tag_name in self.__slots__:

@@ -99,6 +99,10 @@ class CanExplorer:
 
         if show:
             dpg.show_viewport()
+            try:
+                dpg.maximize_viewport()
+            except Exception:
+                pass
 
         dpg.start_dearpygui()
 
