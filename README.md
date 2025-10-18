@@ -46,32 +46,64 @@ Please refer to this [prior article](https://tbruno25.medium.com/car-hacking-fas
 
 ## Getting Started
 
-### Installation
+### Changes in this fork
 
-[pipx](https://pypa.github.io/pipx/) is recommended although any package manager that supports `pyproject.toml` files can be used.
+This repository is a fork of the original can-explorer project with the following notable changes implemented so far:
 
-```sh
-pipx install can-explorer
-``` 
+- Added support for loading DBC files so signal-level decoding is available (see `src/dbc_loader.py`).
+- Added a new "Signals" tab in the GUI so you can view and plot individual signals instead of only raw CAN message payloads.
+- Adjusted the runtime/install workflow: this fork is intended to be built and installed locally (for example with conda or by installing from source) rather than being installed via `pipx` or a published pip package. This makes local DBC handling and extra dependencies easier to manage.
+
+If you'd like these changes upstreamed, create a PR to the original project with a summary of the changes and tests/docs demonstrating the new behavior.
+
+### Installation (conda / local build)
+
+Because this fork includes extra local-only features (DBC handling and GUI changes) and may rely on native dependencies, the recommended installation method is to build and install locally in a conda environment. The steps below describe a minimal workflow.
+
+1. Create and activate a conda environment (Python 3.10+ recommended):
+
+```bash
+conda create -n can-explorer python=3.10 -y
+conda activate can-explorer
+```
+
+2. Install runtime dependencies. If you use conda-forge, prefer that channel for binary packages (DearPyGui, python-can, etc.):
+
+```bash
+conda install -c conda-forge dearpygui python-can numpy -y
+```
+
+3. Install the package from source (editable/development install):
+
+```bash
+pip install -e .
+```
+
+This installs the package in editable mode so you can continue developing locally. If you prefer a non-editable install, run `pip install .` instead.
+
+Notes:
+- If you hit issues with binary GUI or platform-specific packages, consult the package's conda-forge pages or install the system-level dependencies they require.
+- You can also use pip for additional Python-only packages inside the activated conda environment, but initial GUI/native packages are usually easier via conda.
 
 ## Usage
 
-The gui can be launched by running one of the below commands from a terminal.
-```sh 
+After installation you can launch the GUI in one of the following ways:
+
+```bash
 can-explorer
-``` 
+```
 
-```sh 
+```bash
 python3 -m can_explorer
-``` 
+```
 
-Before starting the viewer, you ***must*** navigate to the settings tab and input your interface adapter configuration to create a bus instance. Please refer to the [python-can docs](https://python-can.readthedocs.io/en/stable/index.html) for more information regarding the various interfaces supported. 
+Before starting the viewer, navigate to the Settings tab and input your interface adapter configuration to create a bus instance. Please refer to the [python-can docs](https://python-can.readthedocs.io/en/stable/index.html) for more information about supported interfaces.
 
-The gui can also be launched with a demo flag which will auto select the virtual interface option and start streaming simulated CAN data in a background process.
+This fork adds a Signals tab to the GUI which lets you load a DBC file and explore decoded signals directly. To run in demo mode (simulated CAN traffic), the demo flag is still supported:
 
-```sh 
+```bash
 can-explorer --demo
-``` 
+```
 
 ## Support
 
