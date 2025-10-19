@@ -6,7 +6,7 @@ import can
 from can.bus import BusABC
 
 from can_explorer.configs import Default
-from can_explorer.models import PlotModel, SignalPlotModel
+from can_explorer.models import PlotModel, SignalPlotModel, CustomPlotModel
 from can_explorer.views import MainView
 from can_explorer.dbc_loader import DbcDatabase
 
@@ -26,6 +26,7 @@ class Controller:
     ) -> None:
         self.model = model
         self.signal_model = signal_model
+        self.custom_plot_model = CustomPlotModel()
         self.view = view
         self.notififer: can.Notifier | None = None
 
@@ -33,6 +34,7 @@ class Controller:
         self._rate = refresh_rate
         self._state = State.STOPPED
         self.dbc = DbcDatabase()
+        self._available_signals: list[str] = []
 
     @property
     def state(self) -> State:
@@ -95,6 +97,13 @@ class Controller:
                     self.signal_model.add_signal(full_name, float(signal_value))
                     plot_data = self.signal_model.get_data(full_name)
                     self.view.signals.update(full_name, plot_data)
+                    
+                    # Add to custom plot model if signal is selected
+                    if self.custom_plot_model.is_signal_selected(full_name):
+                        self.custom_plot_model.add_signal(full_name, float(signal_value))
+                
+                # Update custom plot with selected signals
+                self._update_custom_plot()
 
     def start_stop_button_callback(self, *args, **kwargs) -> None:
         self.stop() if self.is_active() else self.start()
@@ -102,7 +111,8 @@ class Controller:
     def clear_button_callback(self, *args, **kwargs) -> None:
         self.view.plot.clear()
         self.view.signals.clear()
-        self.view.signals.clear()
+        self.view.custom_plot.clear()
+        self.custom_plot_model.clear_data()
 
     def plot_buffer_slider_callback(self, *args, **kwargs) -> None:
         self.model.set_limit(self.view.get_plot_buffer())
@@ -113,15 +123,13 @@ class Controller:
         for signal_name in self.view.signals.get_rows():
             plot_data = self.signal_model.get_data(signal_name)
             self.view.signals.update(signal_name, plot_data)
-        self.signal_model.set_limit(self.view.get_plot_buffer())
-        for signal_name in self.view.signals.get_rows():
-            plot_data = self.signal_model.get_data(signal_name)
-            self.view.signals.update(signal_name, plot_data)
+        self.custom_plot_model.set_limit(self.view.get_plot_buffer())
+        self._update_custom_plot()
 
     def plot_height_slider_callback(self, *args, **kwargs) -> None:
         self.view.plot.set_height(self.view.get_plot_height())
         self.view.signals.set_height(self.view.get_plot_height())
-        self.view.signals.set_height(self.view.get_plot_height())
+        self.view.custom_plot.set_height(self.view.get_plot_height())
 
     def settings_apply_button_callback(self, *args, **kwargs) -> None:
         if self.is_active():
@@ -141,8 +149,15 @@ class Controller:
             dbc_path = self.view.settings.get_dbc()
             if dbc_path:
                 self.dbc.load(dbc_path)
+                self._update_available_signals()
+                self.view.settings.create_signal_selection(
+                    self._available_signals, 
+                    self.update_custom_plot_selection
+                )
             else:
                 self.dbc.clear()
+                self._available_signals = []
+                self.view.settings.create_signal_selection([], None)
         except Exception as e:
             # Non-fatal: keep running with ID labels if DBC fails
             self.view.popup_error(name="DBC load error", info=str(e))
@@ -174,3 +189,37 @@ class Controller:
             return base_format(can_id)
 
         return fmt
+
+    def _update_available_signals(self) -> None:
+        """Update the list of available signals from the loaded DBC"""
+        self._available_signals = []
+        if self.dbc.has_db():
+            for message in self.dbc.db.messages:
+                for signal in message.signals:
+                    full_name = f"{message.name}.{signal.name}"
+                    self._available_signals.append(full_name)
+            self._available_signals.sort()
+
+    def _update_custom_plot(self) -> None:
+        """Update the custom plot with selected signals"""
+        selected_signals = self.view.settings.get_selected_signals()
+        self.custom_plot_model.set_selected_signals(selected_signals)
+        
+        # Get plot data for selected signals
+        signal_data = {}
+        for signal_name in selected_signals:
+            if signal_name in self.custom_plot_model.get_all_signals():
+                plot_data = self.custom_plot_model.get_data(signal_name)
+                signal_data[signal_name] = plot_data
+        
+        # Update the view
+        self.view.custom_plot.update_plot(signal_data)
+
+    def update_custom_plot_selection(self, *args, **kwargs) -> None:
+        """Callback for when signal selection changes"""
+        self._update_custom_plot()
+
+    def setup_custom_plot_callbacks(self) -> None:
+        """Setup callbacks for custom plot functionality"""
+        # This method can be used for any additional setup if needed
+        pass

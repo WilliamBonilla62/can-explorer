@@ -44,6 +44,7 @@ class UIBuilder:
             dpg.add_tab(label="Viewer")
             dpg.add_tab(label="Settings")
             dpg.add_tab(label="Signals")
+            dpg.add_tab(label="Custom Plot")
 
     def create_body(self):
         with dpg.child_window(tag=self.tag.body, border=False):
@@ -53,6 +54,9 @@ class UIBuilder:
                 self.add_settings()
             with dpg.group(tag=self.tag.signals_tab, show=False):
                 pass  # Signals plot setup will be added here
+            with dpg.group(tag=self.tag.custom_plot_tab, show=False):
+                with dpg.child_window(tag=self.tag.custom_plot_area, border=False):
+                    dpg.add_text("Custom Plot will appear here once signals are selected.")
 
     def create_footer(self):
         with dpg.child_window(
@@ -195,11 +199,21 @@ class UIBuilder:
             )
             dpg.add_spacer(height=5)
 
+        with dpg.collapsing_header(label="Custom Plot Signal Selection", default_open=False):
+            with dpg.child_window(
+                tag=self.tag.signal_selection_group,
+                height=200,
+                border=True
+            ):
+                dpg.add_text("Load a DBC file to see available signals for selection.")
+            dpg.add_spacer(height=5)
+
     def tab_callback(self, sender, app_data, user_data):
         current_tab = dpg.get_item_label(app_data)
         dpg.configure_item(self.tag.plot_tab, show=(current_tab == "Viewer"))
         dpg.configure_item(self.tag.settings_tab, show=(current_tab == "Settings"))
         dpg.configure_item(self.tag.signals_tab, show=(current_tab == "Signals"))
+        dpg.configure_item(self.tag.custom_plot_tab, show=(current_tab == "Custom Plot"))
 
     def _on_pick_dbc(self, sender, app_data, user_data):
             """

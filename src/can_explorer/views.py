@@ -167,6 +167,90 @@ class SignalPlotView:
         self._height = height
 
 
+class CustomPlotView:
+    """
+    View for displaying a single plot with multiple selected signals
+    """
+    _height: int = Default.PLOT_HEIGHT
+
+    def __init__(self, parent: MainView) -> None:
+        self._parent = parent
+        self._selected_signals: set[str] = set()
+
+    @property
+    def tag(self) -> Tag:
+        return self._parent.tag
+
+    def clear(self) -> None:
+        """Clear the custom plot"""
+        with dpg.mutex():
+            if dpg.does_item_exist(self.tag.custom_plot_area):
+                dpg.delete_item(self.tag.custom_plot_area, children_only=True)
+
+    def update_plot(self, signal_data: dict[str, PlotData]) -> None:
+        """
+        Update the custom plot with selected signals
+        
+        Args:
+            signal_data: Dictionary mapping signal names to their plot data
+        """
+        with dpg.mutex():
+            if not dpg.does_item_exist(self.tag.custom_plot_area):
+                return
+
+            # Clear existing plot
+            dpg.delete_item(self.tag.custom_plot_area, children_only=True)
+
+            if not signal_data:
+                with dpg.child_window(parent=self.tag.custom_plot_area):
+                    dpg.add_text("No signals selected. Go to Settings to select signals for plotting.")
+                return
+
+            # Create plot with multiple signals
+            with dpg.plot(
+                parent=self.tag.custom_plot_area,
+                height=self._height,
+                label="Custom Signal Plot",
+                width=-1
+            ) as plot_id:
+                # Add X and Y axes
+                dpg.add_plot_axis(dpg.mvXAxis, label="Time")
+                
+                with dpg.plot_axis(dpg.mvYAxis, label="Value") as y_axis:
+                    # Add each selected signal as a separate line
+                    colors = [
+                        (255, 0, 0, 255),    # Red
+                        (0, 255, 0, 255),    # Green
+                        (0, 0, 255, 255),    # Blue
+                        (255, 255, 0, 255),  # Yellow
+                        (255, 0, 255, 255),  # Magenta
+                        (0, 255, 255, 255),  # Cyan
+                        (255, 128, 0, 255),  # Orange
+                        (128, 0, 255, 255),  # Purple
+                    ]
+                    
+                    for i, (signal_name, plot_data) in enumerate(signal_data.items()):
+                        color = colors[i % len(colors)]
+                        dpg.add_line_series(
+                            plot_data.x,
+                            plot_data.y,
+                            label=signal_name,
+                            parent=y_axis,
+                            tag=f"custom_plot_line_{i}",
+                        )
+                        dpg.bind_colormap(f"custom_plot_line_{i}", dpg.mvPlotColormap_Default)
+
+            # Add legend
+            with dpg.child_window(parent=self.tag.custom_plot_area, height=50, no_scrollbar=True):
+                dpg.add_text("Selected Signals:")
+                for signal_name in signal_data.keys():
+                    dpg.add_text(f"  • {signal_name}")
+
+    def set_height(self, height: int) -> None:
+        """Set the height of the custom plot"""
+        self._height = height
+
+
 class SettingsView:
     def __init__(self, parent: MainView) -> None:
         self._parent = parent
@@ -216,6 +300,48 @@ class SettingsView:
             self.tag.settings_baudrate, items=iterable, default_value=default
         )
 
+    def create_signal_selection(self, signals: list[str], callback: Callable = None) -> None:
+        """Create checkboxes for signal selection in the custom plot"""
+        if not dpg.does_item_exist(self.tag.signal_selection_group):
+            return
+            
+        # Clear existing signal selection widgets
+        dpg.delete_item(self.tag.signal_selection_group, children_only=True)
+        
+        if not signals:
+            with dpg.group(parent=self.tag.signal_selection_group):
+                dpg.add_text("No signals available. Load a DBC file first.")
+            return
+            
+        with dpg.group(parent=self.tag.signal_selection_group):
+            dpg.add_text("Select signals for custom plot:")
+            dpg.add_separator()
+            
+            for signal in signals:
+                # Create a unique tag for each checkbox
+                checkbox_tag = f"signal_checkbox_{hash(signal)}"
+                dpg.add_checkbox(
+                    label=signal,
+                    tag=checkbox_tag,
+                    default_value=False,
+                    callback=callback if callback else lambda: None
+                )
+
+    def get_selected_signals(self) -> set[str]:
+        """Get the currently selected signals from checkboxes"""
+        selected = set()
+        if not dpg.does_item_exist(self.tag.signal_selection_group):
+            return selected
+            
+        # Find all checkboxes in the signal selection group
+        for child in dpg.get_item_children(self.tag.signal_selection_group, slot=1):
+            for widget in child:
+                if dpg.get_item_type(widget) == "mvAppItemType::mvCheckbox":
+                    if dpg.get_value(widget):
+                        label = dpg.get_item_label(widget)
+                        selected.add(label)
+        return selected
+
 
 class MainView:
     def __init__(self, tags: Tag | None = None) -> None:
@@ -223,6 +349,7 @@ class MainView:
         self.ui = UIBuilder(self)
         self.plot = PlotView(self)
         self.signals = SignalPlotView(self)
+        self.custom_plot = CustomPlotView(self)
         self.settings = SettingsView(self)
         self.font = None
         self.theme = None

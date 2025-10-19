@@ -9,7 +9,7 @@ import dearpygui.dearpygui as dpg
 
 from can_explorer.configs import CANBus, Default
 from can_explorer.controllers import Controller
-from can_explorer.models import PlotModel, SignalPlotModel
+from can_explorer.models import PlotModel, SignalPlotModel, CustomPlotModel
 from can_explorer.tags import Tag
 from can_explorer.views import MainView
 
@@ -19,6 +19,7 @@ class CanExplorer:
         self,
         model: PlotModel | None = None,
         signal_model: SignalPlotModel | None = None,
+        custom_plot_model: CustomPlotModel | None = None,
         view: MainView | None = None,
         controller: Controller | None = None,
         bus: can.BusABC | None = None,
@@ -32,12 +33,14 @@ class CanExplorer:
         elif controller is None:
             self.model = model or PlotModel()
             self.signal_model = signal_model or SignalPlotModel()
+            self.custom_plot_model = custom_plot_model or CustomPlotModel()
             self.view = view or MainView()
             self.controller = Controller(self.model, self.signal_model, self.view)
 
         else:
             self.model = controller.model
             self.signal_model = controller.signal_model
+            self.custom_plot_model = controller.custom_plot_model
             self.view = controller.view
             self.controller = controller
 
@@ -72,6 +75,9 @@ class CanExplorer:
         self.view.set_plot_height_slider_callback(
             self.controller.plot_height_slider_callback
         )
+
+        # Set up custom plot signal selection callback
+        self.controller.setup_custom_plot_callbacks()
 
         dpg.create_viewport(
             title=Default.TITLE, width=Default.WIDTH, height=Default.HEIGHT

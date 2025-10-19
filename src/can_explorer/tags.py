@@ -27,12 +27,15 @@ class Tag:
     plot_tab: int
     settings_tab: int
     signals_tab: int
+    custom_plot_tab: int
     settings_interface: int
     settings_channel: int
     settings_baudrate: int
     settings_apply: int
     settings_id_format: int
-    dbc_path:str
+    dbc_path: str
+    signal_selection_group: int
+    custom_plot_area: int
 
     def __init__(self) -> None:
         for tag_name in self.__slots__:
