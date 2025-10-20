@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
-from typing import cast
+from typing import cast, Any
 
 import dearpygui.dearpygui as dpg
 from wrapt import synchronized
@@ -9,7 +9,7 @@ from wrapt import synchronized
 from can_explorer.configs import Default
 from can_explorer.plotting import PlotData, PlotRow
 from can_explorer.resources import Percentage
-from can_explorer.tags import Tag
+from can_explorer.tags import Tag, generate_tag
 from can_explorer.ui_builder import UIBuilder
 
 # The synchronized decorator is used to provide
@@ -168,6 +168,79 @@ class SignalPlotView:
 
 
 class SettingsView:
+
+    @property
+    def tag(self) -> Tag:
+        return self._parent.tag
+
+    def update_message(self, can_id: int, message_name: str, signals: dict[str, Any]) -> None:
+        import time
+        current_time = time.time()
+        msg_key = f"msg_{can_id}"
+        
+        if msg_key not in self._message_nodes:
+            with dpg.parent(self.tag.pcan_tab):
+                with dpg.tree_node(label=f"0x{can_id:03X} - {message_name}", tag=generate_tag()) as node:
+                    self._message_nodes[can_id] = node
+                    # Add header for signals
+                    dpg.add_text("Signals:")
+        
+        # Update message frequency
+        if msg_key not in self._last_times:
+            self._last_times[msg_key] = current_time
+            self._counts[msg_key] = 1
+            self._frequencies[msg_key] = 0.0
+        else:
+            dt = current_time - self._last_times[msg_key]
+            self._counts[msg_key] += 1
+            self._frequencies[msg_key] = self._counts[msg_key] / dt if dt > 0 else 0.0
+            self._last_times[msg_key] = current_time
+        
+        # Update label with frequency
+        freq = self._frequencies[msg_key]
+        dpg.set_item_label(self._message_nodes[can_id], f"0x{can_id:03X} - {message_name} (Freq: {freq:.1f} Hz)")
+        
+        # Update signals
+        for signal_name, value in signals.items():
+            sig_key = f"{message_name}.{signal_name}"
+            val_str = str(value)
+            self._last_values[sig_key] = val_str
+            
+            if sig_key not in self._signal_items:
+                self._signal_items[sig_key] = {}
+                with dpg.parent(self._message_nodes[can_id]):
+                    with dpg.group(horizontal=True):
+                        dpg.add_text(f"{signal_name}: ")
+                        text_tag = dpg.add_text(val_str)
+                        freq_tag = dpg.add_text(" (Freq: 0.0 Hz)")
+                        self._signal_items[sig_key]['value'] = text_tag
+                        self._signal_items[sig_key]['freq'] = freq_tag
+            else:
+                dpg.set_value(self._signal_items[sig_key]['value'], val_str)
+            
+            # Update signal frequency
+            if sig_key not in self._last_times:
+                self._last_times[sig_key] = current_time
+                self._counts[sig_key] = 1
+                self._frequencies[sig_key] = 0.0
+            else:
+                dt = current_time - self._last_times[sig_key]
+                self._counts[sig_key] += 1
+                self._frequencies[sig_key] = self._counts[sig_key] / dt if dt > 0 else 0.0
+                self._last_times[sig_key] = current_time
+            
+            freq_str = f" (Freq: {self._frequencies[sig_key]:.1f} Hz)"
+            dpg.set_value(self._signal_items[sig_key]['freq'], freq_str)
+
+    def clear(self) -> None:
+        for node in self._message_nodes.values():
+            dpg.delete_item(node)
+        self._message_nodes.clear()
+        self._signal_items.clear()
+        self._last_values.clear()
+        self._frequencies.clear()
+        self._last_times.clear()
+        self._counts.clear()
     def __init__(self, parent: MainView) -> None:
         self._parent = parent
 
@@ -217,12 +290,97 @@ class SettingsView:
         )
 
 
+class PCANView:
+    def __init__(self, parent: MainView) -> None:
+        self._parent = parent
+        self._message_nodes: dict[int, int] = {}  # can_id -> tree_node tag
+        self._signal_items: dict[str, dict[str, int]] = {}  # full_name -> {signal_name: text_tag}
+        self._last_values: dict[str, str] = {}  # full_name -> last value str
+        self._frequencies: dict[str, float] = {}  # full_name -> freq
+        self._last_times: dict[str, float] = {}  # full_name -> last time
+        self._counts: dict[str, int] = {}  # full_name -> count
+
+    @property
+    def tag(self) -> Tag:
+        return self._parent.tag
+
+    def update_message(self, can_id: int, message_name: str, signals: dict[str, Any]) -> None:
+        import time
+        current_time = time.time()
+        msg_key = f"msg_{can_id}"
+        
+        if msg_key not in self._message_nodes:
+            with dpg.parent(self.tag.pcan_tab):
+                with dpg.tree_node(label=f"0x{can_id:03X} - {message_name}", tag=generate_tag()) as node:
+                    self._message_nodes[can_id] = node
+                    # Add header for signals
+                    dpg.add_text("Signals:")
+        
+        # Update message frequency
+        if msg_key not in self._last_times:
+            self._last_times[msg_key] = current_time
+            self._counts[msg_key] = 1
+            self._frequencies[msg_key] = 0.0
+        else:
+            dt = current_time - self._last_times[msg_key]
+            self._counts[msg_key] += 1
+            self._frequencies[msg_key] = self._counts[msg_key] / dt if dt > 0 else 0.0
+            self._last_times[msg_key] = current_time
+        
+        # Update label with frequency
+        freq = self._frequencies[msg_key]
+        dpg.set_item_label(self._message_nodes[can_id], f"0x{can_id:03X} - {message_name} (Freq: {freq:.1f} Hz)")
+        
+        # Update signals
+        for signal_name, value in signals.items():
+            sig_key = f"{message_name}.{signal_name}"
+            val_str = str(value)
+            self._last_values[sig_key] = val_str
+            
+            if sig_key not in self._signal_items:
+                self._signal_items[sig_key] = {}
+                with dpg.parent(self._message_nodes[can_id]):
+                    with dpg.group(horizontal=True):
+                        dpg.add_text(f"{signal_name}: ")
+                        text_tag = dpg.add_text(val_str)
+                        freq_tag = dpg.add_text(" (Freq: 0.0 Hz)")
+                        self._signal_items[sig_key]['value'] = text_tag
+                        self._signal_items[sig_key]['freq'] = freq_tag
+            else:
+                dpg.set_value(self._signal_items[sig_key]['value'], val_str)
+            
+            # Update signal frequency
+            if sig_key not in self._last_times:
+                self._last_times[sig_key] = current_time
+                self._counts[sig_key] = 1
+                self._frequencies[sig_key] = 0.0
+            else:
+                dt = current_time - self._last_times[sig_key]
+                self._counts[sig_key] += 1
+                self._frequencies[sig_key] = self._counts[sig_key] / dt if dt > 0 else 0.0
+                self._last_times[sig_key] = current_time
+            
+            freq_str = f" (Freq: {self._frequencies[sig_key]:.1f} Hz)"
+            dpg.set_value(self._signal_items[sig_key]['freq'], freq_str)
+
+    def clear(self) -> None:
+        for node in self._message_nodes.values():
+            dpg.delete_item(node)
+        self._message_nodes.clear()
+        self._signal_items.clear()
+        self._last_values.clear()
+        self._frequencies.clear()
+        self._last_times.clear()
+        self._counts.clear()
+
+
 class MainView:
     def __init__(self, tags: Tag | None = None) -> None:
         self.tag = tags or Tag()
         self.ui = UIBuilder(self)
         self.plot = PlotView(self)
         self.signals = SignalPlotView(self)
+        self.pcan = PCANView(self)
         self.settings = SettingsView(self)
         self.font = None
         self.theme = None

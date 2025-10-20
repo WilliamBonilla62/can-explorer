@@ -44,6 +44,7 @@ class UIBuilder:
             dpg.add_tab(label="Viewer")
             dpg.add_tab(label="Settings")
             dpg.add_tab(label="Signals")
+            dpg.add_tab(label="Free PCAN")
 
     def create_body(self):
         with dpg.child_window(tag=self.tag.body, border=False):
@@ -53,6 +54,8 @@ class UIBuilder:
                 self.add_settings()
             with dpg.group(tag=self.tag.signals_tab, show=False):
                 pass  # Signals plot setup will be added here
+            with dpg.group(tag=self.tag.pcan_tab, show=False):
+                pass  # PCAN table setup will be added here
 
     def create_footer(self):
         with dpg.child_window(
@@ -200,6 +203,7 @@ class UIBuilder:
         dpg.configure_item(self.tag.plot_tab, show=(current_tab == "Viewer"))
         dpg.configure_item(self.tag.settings_tab, show=(current_tab == "Settings"))
         dpg.configure_item(self.tag.signals_tab, show=(current_tab == "Signals"))
+        dpg.configure_item(self.tag.pcan_tab, show=(current_tab == "Free PCAN"))
 
     def _on_pick_dbc(self, sender, app_data, user_data):
             """

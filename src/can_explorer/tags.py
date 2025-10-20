@@ -27,6 +27,7 @@ class Tag:
     plot_tab: int
     settings_tab: int
     signals_tab: int
+    pcan_tab: int
     settings_interface: int
     settings_channel: int
     settings_baudrate: int
